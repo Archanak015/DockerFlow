@@ -9,6 +9,7 @@ const env = require('./config/env');
 const swaggerSpec = require('./docs/swagger');
 const routes = require('./routes');
 const { requestIdMiddleware, httpLogger } = require('./middleware/httpLogger');
+const requestTiming = require('./middleware/requestTiming');
 const metricsMiddleware = require('./middleware/metrics.middleware');
 const notFound = require('./middleware/notFound');
 const errorHandler = require('./middleware/errorHandler');
@@ -19,6 +20,7 @@ app.set('trust proxy', 1);
 app.disable('x-powered-by');
 
 app.use(requestIdMiddleware);
+app.use(requestTiming);
 app.use(
   helmet({
     contentSecurityPolicy: false,

@@ -9,7 +9,7 @@ describe('System & Health Endpoints', () => {
     setShuttingDown(false);
   });
 
-  test('GET / returns API metadata and directory', async () => {
+  test('GET / returns API metadata, directory, and X-Response-Time header', async () => {
     const res = await request(app).get('/');
 
     expect(res.status).toBe(200);
@@ -21,6 +21,7 @@ describe('System & Health Endpoints', () => {
       docs: '/api-docs',
     });
     expect(res.headers['x-request-id']).toBeDefined();
+    expect(res.headers['x-response-time']).toMatch(/^\d+\.\d{2}ms$/);
   });
 
   test('GET / echoes incoming X-Request-Id header', async () => {
@@ -30,17 +31,32 @@ describe('System & Health Endpoints', () => {
     expect(res.headers['x-request-id']).toBe('trace-12345');
   });
 
-  test('GET /health returns 200 ok when ready', async () => {
+  test('GET /health returns 200 ok with memory, cpu, pid, and nodeVersion', async () => {
     const res = await request(app).get('/health');
 
     expect(res.status).toBe(200);
     expect(res.body.status).toBe('ok');
+    expect(res.body.pid).toBe(process.pid);
+    expect(res.body.nodeVersion).toBe(process.version);
     expect(res.body.checks).toEqual({
       liveness: 'ok',
       readiness: 'ok',
     });
     expect(res.body.memory.rssMB).toBeGreaterThan(0);
+    expect(typeof res.body.cpu.userMs).toBe('number');
+    expect(typeof res.body.cpu.systemMs).toBe('number');
     expect(typeof res.body.uptimeSeconds).toBe('number');
+  });
+
+  test('POST /users with malformed JSON returns 400 Invalid JSON payload', async () => {
+    const res = await request(app)
+      .post('/users')
+      .set('Content-Type', 'application/json')
+      .send('{"name": "broken json"');
+
+    expect(res.status).toBe(400);
+    expect(res.body.success).toBe(false);
+    expect(res.body.message).toBe('Invalid JSON payload');
   });
 
   test('GET /health returns 503 draining during graceful shutdown', async () => {

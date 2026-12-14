@@ -2,10 +2,12 @@ const logger = require('../config/logger');
 const env = require('../config/env');
 
 const errorHandler = (err, req, res, _next) => {
-  const statusCode = err.statusCode || 500;
+  const isInvalidJson = err instanceof SyntaxError && err.status === 400 && 'body' in err;
+  const statusCode = isInvalidJson ? 400 : err.statusCode || 500;
+  const message = isInvalidJson ? 'Invalid JSON payload' : err.message;
   const isServerError = statusCode >= 500;
 
-  logger.error(err.message, {
+  logger.error(message, {
     statusCode,
     method: req.method,
     path: req.originalUrl,
@@ -16,7 +18,7 @@ const errorHandler = (err, req, res, _next) => {
 
   const payload = {
     success: false,
-    message: isServerError && env.isProduction ? 'Internal server error' : err.message,
+    message: isServerError && env.isProduction ? 'Internal server error' : message,
     ...(err.details ? { errors: err.details } : {}),
     ...(req.id ? { requestId: req.id } : {}),
     timestamp: new Date().toISOString(),

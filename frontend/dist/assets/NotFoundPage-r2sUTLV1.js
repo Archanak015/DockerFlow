@@ -1,0 +1,6 @@
+import{j as e}from"./motion-ZTSvurZu.js";import{c as t,a as s}from"./index-D6qA0iDN.js";import{L as a}from"./react-DrHS-LY7.js";import{A as r}from"./arrow-left-B2KMTbWN.js";/**
+ * @license lucide-react v0.469.0 - ISC
+ *
+ * This source code is licensed under the ISC license.
+ * See the LICENSE file in the root directory of this source tree.
+ */const o=t("Compass",[["path",{d:"m16.24 7.76-1.804 5.411a2 2 0 0 1-1.265 1.265L7.76 16.24l1.804-5.411a2 2 0 0 1 1.265-1.265z",key:"9ktpf1"}],["circle",{cx:"12",cy:"12",r:"10",key:"1mglay"}]]);function x(){return e.jsxs("div",{className:"flex min-h-[60vh] flex-col items-center justify-center text-center",children:[e.jsx("div",{className:"flex h-14 w-14 items-center justify-center rounded-2xl bg-brand-50 text-brand-600 dark:bg-brand-500/10 dark:text-brand-400",children:e.jsx(o,{className:"h-7 w-7"})}),e.jsx("p",{className:"mt-4 font-mono text-sm font-semibold text-brand-600 dark:text-brand-400",children:"404"}),e.jsx("h2",{className:"mt-1 text-2xl font-bold text-slate-900 dark:text-white",children:"Page not found"}),e.jsx("p",{className:"mt-2 max-w-sm text-sm text-slate-500 dark:text-slate-400",children:"The route you requested does not exist or may have been moved."}),e.jsx(a,{to:"/dashboard",className:"mt-6",children:e.jsxs(s,{children:[e.jsx(r,{className:"h-4 w-4"}),"Back to Dashboard"]})})]})}export{x as default};

@@ -1,0 +1,24 @@
+# Core Pipeline & Git
+git
+workflow-aggregator
+pipeline-stage-view
+pipeline-github-lib
+timestamper
+ws-cleanup
+build-timeout
+
+# Docker Integration
+docker-workflow
+docker-commons
+docker-build-step
+
+# Credentials & Security
+credentials-binding
+mask-passwords
+
+# Reporting & Notifications
+junit
+htmlpublisher
+cobertura
+slack
+mailer

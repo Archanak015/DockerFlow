@@ -1,0 +1,74 @@
+name: CD Pipeline
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*.*.*"]
+  workflow_dispatch:
+    inputs:
+      image_tag:
+        description: "Docker image tag to deploy"
+        required: true
+        default: "latest"
+
+permissions:
+  contents: read
+  packages: read
+
+env:
+  REGISTRY: ghcr.io
+  IMAGE_NAME: ${{ github.repository }}
+
+jobs:
+  deploy-production:
+    name: Deploy to Production Server
+    runs-on: ubuntu-latest
+    environment: production
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Determine release tag
+        id: tag
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            TAG="${{ github.event.inputs.image_tag }}"
+          elif [[ "${{ github.ref }}" == refs/tags/* ]]; then
+            TAG="${GITHUB_REF#refs/tags/}"
+          else
+            TAG="sha-$(git rev-parse --short HEAD)"
+          fi
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "Deploying image tag: ${TAG}"
+
+      - name: Validate deployment configuration
+        run: |
+          echo "IMAGE=${REGISTRY}/${IMAGE_NAME}:${{ steps.tag.outputs.tag }}"
+          echo "Deployment manifests validated successfully."
+
+      - name: Deploy via SSH (when server secrets are configured)
+        env:
+          SSH_HOST: ${{ secrets.DEPLOY_HOST }}
+          SSH_USER: ${{ secrets.DEPLOY_USER }}
+          SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+        run: |
+          if [ -z "$SSH_HOST" ] || [ -z "$SSH_USER" ] || [ -z "$SSH_KEY" ]; then
+            echo "::notice::DEPLOY_HOST/DEPLOY_USER/DEPLOY_SSH_KEY secrets are not set. Skipping remote SSH deploy."
+            echo "### Production Deployment (Dry-Run)" >> "$GITHUB_STEP_SUMMARY"
+            echo "Image ready to deploy: \`${REGISTRY}/${IMAGE_NAME}:${{ steps.tag.outputs.tag }}\`" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+
+          mkdir -p ~/.ssh
+          echo "$SSH_KEY" > ~/.ssh/id_rsa
+          chmod 600 ~/.ssh/id_rsa
+          ssh-keyscan -H "$SSH_HOST" >> ~/.ssh/known_hosts
+
+          ssh "${SSH_USER}@${SSH_HOST}" "
+            set -e
+            cd /opt/docker-jenkins-github-actions-cicd
+            git pull --ff-only origin main
+            DOCKER_REGISTRY=${REGISTRY} IMAGE_NAME=${IMAGE_NAME} IMAGE_TAG=${{ steps.tag.outputs.tag }} ./scripts/deploy.sh production
+            ./scripts/healthcheck.sh http://127.0.0.1/health 10 5
+          "

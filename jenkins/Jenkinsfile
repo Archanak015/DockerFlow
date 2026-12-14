@@ -1,0 +1,181 @@
+pipeline {
+  agent any
+
+  options {
+    buildDiscarder(logRotator(numToKeepStr: '15', artifactNumToKeepStr: '10'))
+    disableConcurrentBuilds()
+    timestamps()
+    timeout(time: 30, unit: 'MINUTES')
+  }
+
+  parameters {
+    string(name: 'DOCKER_REGISTRY', defaultValue: 'ghcr.io', description: 'Container registry hostname')
+    string(name: 'IMAGE_NAME', defaultValue: 'your-github-username/docker-jenkins-github-actions-cicd', description: 'Container image name')
+    string(name: 'DEPLOY_ENV', defaultValue: 'production', description: 'Target deployment environment')
+    booleanParam(name: 'SKIP_TESTS', defaultValue: false, description: 'Skip lint and unit tests (emergency only)')
+    booleanParam(name: 'AUTO_ROLLBACK', defaultValue: true, description: 'Automatically rollback if deployment or smoke test fails')
+  }
+
+  environment {
+    APP_DIR           = 'app'
+    IMAGE_TAG         = "${env.BUILD_NUMBER}-${env.GIT_COMMIT?.take(7) ?: 'local'}"
+    FULL_IMAGE        = "${params.DOCKER_REGISTRY}/${params.IMAGE_NAME}:${IMAGE_TAG}"
+    LATEST_IMAGE      = "${params.DOCKER_REGISTRY}/${params.IMAGE_NAME}:latest"
+    HEALTH_URL        = 'http://127.0.0.1/health'
+    PREVIOUS_TAG_FILE = '.last_successful_tag'
+  }
+
+  stages {
+    stage('1. Checkout Code') {
+      steps {
+        checkout scm
+        script {
+          env.GIT_SHA = sh(script: 'git rev-parse --short HEAD', returnStdout: true).trim()
+          env.IMAGE_TAG = "${env.BUILD_NUMBER}-${env.GIT_SHA}"
+          env.FULL_IMAGE = "${params.DOCKER_REGISTRY}/${params.IMAGE_NAME}:${env.IMAGE_TAG}"
+          if (fileExists(env.PREVIOUS_TAG_FILE)) {
+            env.PREVIOUS_TAG = readFile(env.PREVIOUS_TAG_FILE).trim()
+          } else {
+            env.PREVIOUS_TAG = 'latest'
+          }
+          echo "Building ${env.FULL_IMAGE} (previous tag: ${env.PREVIOUS_TAG})"
+        }
+      }
+    }
+
+    stage('2. Install Dependencies') {
+      steps {
+        dir("${env.APP_DIR}") {
+          sh '''
+            if [ -f package-lock.json ]; then
+              npm ci --no-audit --no-fund
+            else
+              npm install --no-audit --no-fund
+            fi
+          '''
+        }
+      }
+    }
+
+    stage('3. Quality Gates (Parallel)') {
+      when {
+        expression { !params.SKIP_TESTS }
+      }
+      parallel {
+        stage('ESLint') {
+          steps {
+            dir("${env.APP_DIR}") {
+              sh 'npm run lint'
+            }
+          }
+        }
+        stage('Jest Tests & Coverage') {
+          steps {
+            dir("${env.APP_DIR}") {
+              sh 'npm run test:coverage'
+            }
+          }
+          post {
+            always {
+              archiveArtifacts artifacts: 'app/coverage/**/*', allowEmptyArchive: true
+            }
+          }
+        }
+        stage('Security Audit') {
+          steps {
+            dir("${env.APP_DIR}") {
+              sh 'npm audit --audit-level=high || true'
+            }
+          }
+        }
+      }
+    }
+
+    stage('4. Build Docker Image') {
+      steps {
+        sh """
+          docker build \
+            --target runtime \
+            --label org.opencontainers.image.revision=${env.GIT_SHA} \
+            --label org.opencontainers.image.version=${env.IMAGE_TAG} \
+            -t ${env.FULL_IMAGE} \
+            -t ${env.LATEST_IMAGE} \
+            ./app
+        """
+      }
+    }
+
+    stage('5. Push Docker Image') {
+      when {
+        anyOf {
+          branch 'main'
+          branch 'master'
+          buildingTag()
+        }
+      }
+      steps {
+        withCredentials([usernamePassword(
+          credentialsId: 'docker-registry-creds',
+          usernameVariable: 'REGISTRY_USER',
+          passwordVariable: 'REGISTRY_PASS'
+        )]) {
+          sh """
+            echo "\$REGISTRY_PASS" | docker login ${params.DOCKER_REGISTRY} -u "\$REGISTRY_USER" --password-stdin
+            docker push ${env.FULL_IMAGE}
+            docker push ${env.LATEST_IMAGE}
+            docker logout ${params.DOCKER_REGISTRY}
+          """
+        }
+      }
+    }
+
+    stage('6. Deploy with Docker Compose') {
+      steps {
+        sh """
+          chmod +x scripts/*.sh
+          APP_IMAGE=${env.FULL_IMAGE} IMAGE_TAG=${env.IMAGE_TAG} ./scripts/deploy.sh ${params.DEPLOY_ENV}
+        """
+      }
+    }
+
+    stage('7. Health Check') {
+      steps {
+        sh "./scripts/healthcheck.sh ${env.HEALTH_URL} 10 5"
+      }
+    }
+
+    stage('8. Smoke Test') {
+      steps {
+        sh '''
+          set -e
+          echo "Running API smoke tests against Nginx reverse proxy..."
+          curl -fsS http://127.0.0.1/ | grep -q "CI/CD API is running"
+          curl -fsS http://127.0.0.1/users | grep -q "Aarav Sharma"
+          curl -fsS http://127.0.0.1/metrics | grep -q "http_requests_total"
+          echo "Smoke tests passed!"
+        '''
+      }
+    }
+  }
+
+  post {
+    success {
+      script {
+        writeFile file: env.PREVIOUS_TAG_FILE, text: env.IMAGE_TAG
+      }
+      echo "SUCCESS: Pipeline #${env.BUILD_NUMBER} deployed ${env.FULL_IMAGE}"
+    }
+    failure {
+      script {
+        if (params.AUTO_ROLLBACK) {
+          echo "FAILURE detected. Triggering automated rollback to tag: ${env.PREVIOUS_TAG}"
+          sh "chmod +x scripts/rollback.sh && ./scripts/rollback.sh ${env.PREVIOUS_TAG} || true"
+        }
+      }
+      echo "FAILED: Pipeline #${env.BUILD_NUMBER}. Check console output for details."
+    }
+    always {
+      cleanWs(deleteDirs: true, notFailBuild: true)
+    }
+  }
+}

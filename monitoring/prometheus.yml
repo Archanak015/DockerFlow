@@ -1,0 +1,31 @@
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+  external_labels:
+    environment: production
+    project: docker-jenkins-github-actions-cicd
+
+rule_files:
+  - /etc/prometheus/alert.rules.yml
+
+scrape_configs:
+  - job_name: prometheus
+    static_configs:
+      - targets: ["localhost:9090"]
+
+  - job_name: cicd-node-app
+    metrics_path: /metrics
+    scrape_interval: 10s
+    static_configs:
+      - targets: ["app:3000"]
+        labels:
+          service: cicd-api
+          tier: backend
+
+  - job_name: nginx
+    metrics_path: /nginx-health
+    static_configs:
+      - targets: ["nginx:80"]
+        labels:
+          service: nginx-proxy
+          tier: edge

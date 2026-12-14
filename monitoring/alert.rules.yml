@@ -1,0 +1,48 @@
+groups:
+  - name: cicd_api_alerts
+    interval: 30s
+    rules:
+      - alert: ApiServiceDown
+        expr: up{job="cicd-node-app"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Node.js API service is down"
+          description: "Prometheus cannot scrape {{ $labels.instance }} for more than 1 minute."
+
+      - alert: HighHttpErrorRate
+        expr: |
+          (
+            sum(rate(http_requests_total{status_code=~"5.."}[5m]))
+            /
+            clamp_min(sum(rate(http_requests_total[5m])), 1)
+          ) > 0.05
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High HTTP 5xx error rate (>5%)"
+          description: "More than 5% of API requests are returning 5xx status codes."
+
+      - alert: HighApiLatencyP95
+        expr: |
+          histogram_quantile(
+            0.95,
+            sum(rate(http_request_duration_seconds_bucket[5m])) by (le)
+          ) > 1.0
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "API P95 latency exceeds 1s"
+          description: "95th percentile HTTP request duration has exceeded 1 second for 5 minutes."
+
+      - alert: HighMemoryUsage
+        expr: node_app_process_resident_memory_bytes > 400 * 1024 * 1024
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High Node.js RSS memory usage (>400MB)"
+          description: "Instance {{ $labels.instance }} is consuming more than 400MB of resident memory."

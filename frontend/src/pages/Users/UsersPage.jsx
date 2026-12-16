@@ -7,7 +7,7 @@ import { userService } from '../../services/api';
 import Card from '../../components/ui/Card';
 import Button from '../../components/ui/Button';
 import Modal from '../../components/ui/Modal';
-import { PageLoader } from '../../components/ui/Loader';
+import { SkeletonTable } from '../../components/ui/Loader';
 import SearchBox from '../../components/common/SearchBox';
 import Pagination from '../../components/common/Pagination';
 import { EmptyState, ErrorBanner } from '../../components/common/FeedbackStates';
@@ -147,7 +147,7 @@ export default function UsersPage() {
         </div>
 
         {loading ? (
-          <PageLoader label="Loading users..." />
+          <SkeletonTable rows={5} />
         ) : paginatedUsers.length === 0 ? (
           <div className="p-6">
             <EmptyState

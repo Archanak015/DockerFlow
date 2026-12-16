@@ -1,4 +1,4 @@
-import { ArrowUpDown, Pencil, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowUp, ArrowUpDown, Pencil, Trash2 } from 'lucide-react';
 import Badge from '../ui/Badge';
 import Button from '../ui/Button';
 import { formatTimestamp } from '../../utils/formatters';
@@ -10,8 +10,22 @@ const ROLE_TONES = {
 };
 
 export default function UserTable({ users, sortBy, sortDir, onSort, onEdit, onDelete }) {
+  const renderSortIcon = (field) => {
+    if (sortBy !== field) {
+      return <ArrowUpDown className="h-3.5 w-3.5 opacity-50" />;
+    }
+    return sortDir === 'asc' ? (
+      <ArrowUp className="h-3.5 w-3.5 text-brand-600 dark:text-brand-400" />
+    ) : (
+      <ArrowDown className="h-3.5 w-3.5 text-brand-600 dark:text-brand-400" />
+    );
+  };
+
   const renderSortHeader = (field, label) => (
-    <th scope="col" className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide">
+    <th
+      scope="col"
+      className="sticky top-0 z-10 bg-slate-50/95 px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide backdrop-blur-sm dark:bg-slate-900/95"
+    >
       <button
         type="button"
         onClick={() => onSort(field)}
@@ -19,15 +33,15 @@ export default function UserTable({ users, sortBy, sortDir, onSort, onEdit, onDe
         aria-label={`Sort by ${label} (${sortBy === field ? sortDir : 'ascending'})`}
       >
         {label}
-        <ArrowUpDown className="h-3.5 w-3.5" />
+        {renderSortIcon(field)}
       </button>
     </th>
   );
 
   return (
-    <div className="overflow-x-auto scrollbar-thin">
+    <div className="max-h-[540px] overflow-auto scrollbar-thin">
       <table className="min-w-full divide-y divide-slate-200 dark:divide-slate-800">
-        <thead className="bg-slate-50/80 dark:bg-slate-900/60">
+        <thead>
           <tr>
             {renderSortHeader('name', 'Name')}
             {renderSortHeader('email', 'Email')}
@@ -35,7 +49,7 @@ export default function UserTable({ users, sortBy, sortDir, onSort, onEdit, onDe
             {renderSortHeader('createdAt', 'Created')}
             <th
               scope="col"
-              className="px-4 py-3 text-right text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400"
+              className="sticky top-0 z-10 bg-slate-50/95 px-4 py-3 text-right text-xs font-semibold uppercase tracking-wide text-slate-500 backdrop-blur-sm dark:bg-slate-900/95 dark:text-slate-400"
             >
               Actions
             </th>
@@ -45,11 +59,11 @@ export default function UserTable({ users, sortBy, sortDir, onSort, onEdit, onDe
           {users.map((user) => (
             <tr
               key={user.id}
-              className="transition-colors hover:bg-slate-50/80 dark:hover:bg-slate-800/40"
+              className="transition-colors odd:bg-white even:bg-slate-50/40 hover:bg-brand-50/40 dark:odd:bg-slate-900/30 dark:even:bg-slate-800/20 dark:hover:bg-brand-500/10"
             >
               <td className="whitespace-nowrap px-4 py-3.5">
                 <div className="flex items-center gap-3">
-                  <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-brand-100 text-xs font-semibold text-brand-700 dark:bg-brand-500/20 dark:text-brand-300">
+                  <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-brand-500/15 to-indigo-500/20 text-xs font-semibold text-brand-700 ring-1 ring-inset ring-brand-500/20 dark:text-brand-300">
                     {user.name?.slice(0, 2).toUpperCase()}
                   </div>
                   <span className="text-sm font-medium text-slate-900 dark:text-white">
@@ -57,7 +71,7 @@ export default function UserTable({ users, sortBy, sortDir, onSort, onEdit, onDe
                   </span>
                 </div>
               </td>
-              <td className="whitespace-nowrap px-4 py-3.5 text-sm text-slate-600 dark:text-slate-300">
+              <td className="whitespace-nowrap px-4 py-3.5 font-mono text-xs text-slate-600 dark:text-slate-300">
                 {user.email}
               </td>
               <td className="whitespace-nowrap px-4 py-3.5">

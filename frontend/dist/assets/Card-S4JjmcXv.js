@@ -1,0 +1,1 @@
+import{j as o}from"./motion-ZTSvurZu.js";import{d as t}from"./index-Bgm8LXXN.js";function i({className:r,children:s,...a}){return o.jsx("div",{className:t("rounded-xl border border-slate-200/80 bg-white p-5 shadow-sm transition-shadow dark:border-slate-800 dark:bg-slate-900/90",r),...a,children:s})}export{i as C};

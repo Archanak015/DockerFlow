@@ -48,9 +48,15 @@ export default function DashboardPage() {
     >
       <div className="flex flex-col items-start justify-between gap-3 sm:flex-row sm:items-center">
         <div>
-          <h2 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
-            Dashboard
-          </h2>
+          <div className="flex items-center gap-2.5">
+            <h2 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
+              Dashboard
+            </h2>
+            <Badge tone={isHealthy || loading ? 'success' : 'danger'}>
+              <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-current" />
+              {loading ? 'Connecting' : isHealthy ? 'All Systems Operational' : 'Degraded'}
+            </Badge>
+          </div>
           <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
             Live overview of backend health, traffic, and system resources
           </p>
@@ -84,6 +90,8 @@ export default function DashboardPage() {
                 title="API Status"
                 value={isHealthy ? 'Online' : 'Degraded'}
                 subtitle={`Env: ${data.health.environment}`}
+                trend={isHealthy ? 'Live' : 'Alert'}
+                progress={isHealthy ? 100 : 35}
                 icon={Server}
                 tone={isHealthy ? 'emerald' : 'rose'}
                 delay={0}
@@ -92,6 +100,7 @@ export default function DashboardPage() {
                 title="Total Users"
                 value={data.usersCount}
                 subtitle="Active records in store"
+                trend="CRUD"
                 icon={Users}
                 tone="brand"
                 delay={0.04}
@@ -100,6 +109,7 @@ export default function DashboardPage() {
                 title="CPU Time"
                 value={`${data.health.cpu?.userMs ?? 0} ms`}
                 subtitle={`System: ${data.health.cpu?.systemMs ?? 0} ms`}
+                trend="Node"
                 icon={Cpu}
                 tone="sky"
                 delay={0.08}
@@ -108,6 +118,7 @@ export default function DashboardPage() {
                 title="Memory (RSS)"
                 value={`${data.health.memory?.rssMB ?? 0} MB`}
                 subtitle={`Heap used: ${data.health.memory?.heapUsedMB ?? 0} MB`}
+                progress={Math.min(100, ((data.health.memory?.rssMB ?? 0) / 512) * 100)}
                 icon={HardDrive}
                 tone="amber"
                 delay={0.12}
@@ -124,6 +135,7 @@ export default function DashboardPage() {
                 title="Active Requests"
                 value={data.metrics.activeRequests}
                 subtitle={`Total served: ${data.metrics.totalRequests}`}
+                trend="Live"
                 icon={Zap}
                 tone="brand"
                 delay={0.2}
@@ -132,6 +144,7 @@ export default function DashboardPage() {
                 title="Avg Latency"
                 value={`${data.metrics.avgResponseTimeMs} ms`}
                 subtitle={`Event loop lag: ${data.metrics.eventLoopLagMs} ms`}
+                progress={Math.min(100, Math.max(8, (data.metrics.avgResponseTimeMs / 250) * 100))}
                 icon={Activity}
                 tone="sky"
                 delay={0.24}

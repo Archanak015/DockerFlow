@@ -5,7 +5,7 @@ import { systemService } from '../../services/api';
 import { parsePrometheusMetrics } from '../../utils/prometheusParser';
 import { usePolling } from '../../hooks/usePolling';
 import Button from '../../components/ui/Button';
-import { PageLoader } from '../../components/ui/Loader';
+import { SkeletonChart } from '../../components/ui/Loader';
 import { ErrorBanner } from '../../components/common/FeedbackStates';
 import {
   MultiLineChartCard,
@@ -73,7 +73,12 @@ export default function MetricsPage() {
       {error && <ErrorBanner message={error} onRetry={refetch} />}
 
       {loading && !data ? (
-        <PageLoader label="Loading Prometheus metrics..." />
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+          <SkeletonChart />
+          <SkeletonChart />
+          <SkeletonChart />
+          <SkeletonChart />
+        </div>
       ) : (
         data && (
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
